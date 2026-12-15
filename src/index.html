@@ -53,11 +53,6 @@
     <button type="button" class="sw-toggle" id="sw-toggle">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM12 16.5v-9M8.25 11.25 12 7.5l3.75 3.75"/></svg>
     </button>
-    <!-- ラウンドの間だけ出す、めくれた角のボタン。押すと、ラウンドのタイマー (表) と通常のタイマー (裏) が入れ替わる。
-         カードの左右の端を押してもめくれる。名前 (aria-label) は renderer.js が表か裏かで切り替える -->
-    <button type="button" class="card-flip" id="card-flip" hidden>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h10l6 6v10H4z"/><path d="M14 4v6h6"/></svg>
-    </button>
     <nav class="modes" aria-label="Mode">
       <span class="mode-tab" data-mode-tab="work" data-i18n="mode.work"></span>
       <span class="mode-tab" data-mode-tab="shortBreak" data-i18n="mode.shortBreak"></span>
@@ -94,9 +89,6 @@
       <button id="toggle" class="primary"></button>
       <button id="skip" class="secondary" data-i18n="skip"></button>
     </div>
-
-    <!-- 今日の予定 (今やっている予定か、このあと始まる予定。カレンダーの予定と毎週のコマ)。押すとカレンダーを開く。予定がなければ出さない -->
-    <button type="button" class="next-event" id="next-event" hidden></button>
   </main>
 
   <!-- 再生中の画面 (YouTube Music のように、再生バーを押すと開く。renderer.js の setExpanded)。
@@ -231,8 +223,7 @@
   </section>
 
   <!-- カレンダー (設定と同じく、画面全体に重ねるパネル)。
-       月のカレンダーで日を選ぶと、その日の予定 (1 回だけの予定と、毎週の時間割) が 1 つの一覧に並ぶ。
-       予定の追加では「この日だけ / 毎週」を選ぶ。下の「毎週の時間割」は、選んだ日の曜日の時間割をまとめて作る・コピーする・消す -->
+       カレンダーのタブは、月のカレンダーから日を選ぶだけ (選んだ日にしるしが付く)。ほかに「記録」「学習」のタブがある -->
   <div class="settings-panel calendar-panel" id="calendar" role="dialog" aria-modal="true" aria-labelledby="calendar-title" hidden>
     <div class="panel-header">
       <h2 id="calendar-title" data-i18n="calendar"></h2>
@@ -240,7 +231,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </div>
-    <!-- カレンダー (予定) と記録 (週・月の集中の合計) の切り替え -->
+    <!-- カレンダー・記録 (週・月の集中の合計)・学習の切り替え -->
     <div class="tabs calendar-tabs" role="tablist">
       <button type="button" role="tab" id="cal-tab-calendar" data-cal-tab="calendar" aria-controls="cal-pane-calendar" aria-selected="true" data-i18n="calendar"></button>
       <button type="button" role="tab" id="cal-tab-stats" data-cal-tab="stats" aria-controls="cal-pane-stats" aria-selected="false" tabindex="-1" data-i18n="focusStats"></button>
@@ -308,163 +299,8 @@
     <section class="day-events" aria-labelledby="day-title">
       <div class="day-header">
         <h3 class="day-title" id="day-title"></h3>
-        <!-- この日をすべて消す: その日だけの予定・ラウンドは消し、くり返す予定と毎週のラウンドはその日だけ休み (毎週のラウンドをすべての週から消すのは、下の「この曜日をすべて消す」) -->
-        <span class="day-actions">
-          <button type="button" class="secondary small danger" id="clear-day" data-i18n="eventClearDay"></button>
-        </span>
       </div>
-      <!-- この日の予定で集中した合計 (予定の時間に作業したとき) -->
-      <p class="hint day-focus" id="day-focus" hidden></p>
-      <!-- 予定 (カレンダーの予定と外部カレンダー) と、ラウンド (コマのまとまり) を分けて見せる。下の引き出しの「＋ 追加」も、選んだほうを足す -->
-      <div class="tabs day-tabs" role="tablist">
-        <button type="button" role="tab" id="day-tab-events" data-day-tab="events" aria-controls="event-list" aria-selected="true" data-i18n="dayTabEvents"></button>
-        <button type="button" role="tab" id="day-tab-rounds" data-day-tab="rounds" aria-controls="event-list" aria-selected="false" tabindex="-1" data-i18n="dayTabRounds"></button>
-      </div>
-      <ul class="event-list" id="event-list" role="tabpanel"></ul>
-      <p class="hint" id="event-empty"></p>
     </section>
-
-    <!-- 下の引き出し (再生中の画面のキューと同じく、下から上がる板)。カレンダーの表を広く見せるため、
-         追加 (予定のフォーム、またはラウンドを作る・コマのフォーム) と、カレンダーの設定 (予定の前の知らせ・外部カレンダー) をここにまとめる。
-         一覧の予定・ラウンド・コマを押して編集するときも「追加」の板が開く (renderer.js の setCalendarDrawer) -->
-    <div class="cal-drawer" id="cal-drawer">
-      <div class="cal-drawer-bar" id="cal-drawer-bar">
-        <button type="button" class="cal-drawer-tab" id="event-add" aria-expanded="false" aria-controls="cal-drawer-add"></button>
-        <button type="button" class="cal-drawer-tab" id="cal-settings-open" aria-expanded="false" aria-controls="cal-drawer-settings" data-i18n="calendarSettings"></button>
-        <button type="button" class="icon-button cal-drawer-close" id="cal-drawer-close" data-i18n-aria="close" hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-        </button>
-      </div>
-      <div class="cal-drawer-body" id="cal-drawer-add" hidden>
-        <!-- 予定の追加・編集 (くり返さない・くり返す予定も、ラウンドのコマも同じフォーム)。コマのときは、くり返し・日付・タイマーを出さない。
-             くり返す予定のときだけ、終わりの日を出す -->
-        <form class="event-form" id="event-form" hidden>
-          <div class="field-row two repeat-row">
-            <label class="field"><span data-i18n="eventRepeat"></span><select id="event-repeat" class="select">
-              <option value="none" data-i18n="eventRepeatOnce"></option>
-              <option value="daily" data-i18n="eventRepeatDaily"></option>
-              <option value="weekdays" data-i18n="eventRepeatWeekdays"></option>
-              <option value="monthly" id="event-repeat-monthly"></option>
-            </select></label>
-            <label class="field repeat-only"><span data-i18n="eventUntil"></span><input type="date" id="event-until" class="text-input"></label>
-          </div>
-          <label class="field"><span id="event-title-label"></span><input type="text" id="event-title" class="text-input" maxlength="40" autocomplete="off"></label>
-          <div class="field-row">
-            <label class="field once-only"><span id="event-date-label"></span><input type="date" id="event-date" class="text-input"></label>
-            <label class="field"><span data-i18n="eventStart"></span><input type="time" id="event-start" class="text-input" required></label>
-            <label class="field"><span data-i18n="eventEnd"></span><input type="time" id="event-end" class="text-input" required></label>
-          </div>
-          <label class="field once-only"><span data-i18n="eventPreset"></span><select id="event-preset" class="select"></select></label>
-          <p class="hint form-error" id="event-error" role="alert" hidden></p>
-          <div class="form-actions">
-            <span class="form-actions-start">
-              <!-- くり返す予定: 開いた日だけ休みにする / すべての回を消す -->
-              <button type="button" class="secondary small danger" id="event-skip" data-i18n="eventSkipDay" hidden></button>
-              <button type="button" class="secondary small danger" id="event-delete" hidden></button>
-            </span>
-            <span class="form-actions-end">
-              <button type="button" class="secondary small" id="event-cancel" data-i18n="cancel"></button>
-              <button type="submit" class="secondary small primary-small" id="event-save" data-i18n="save"></button>
-            </span>
-          </div>
-        </form>
-        <!-- ラウンドの名前の編集 (一覧のラウンドを押したとき)。コマを足す・その日だけ休む・消すもここから -->
-        <form class="event-form" id="round-form" hidden>
-          <label class="field"><span data-i18n="roundName"></span><input type="text" id="round-title" class="text-input" maxlength="40" autocomplete="off"></label>
-          <div class="form-actions">
-            <span class="form-actions-start">
-              <button type="button" class="secondary small" id="koma-add" data-i18n="komaAdd"></button>
-              <button type="button" class="secondary small danger" id="round-skip" data-i18n="eventSkipDay" hidden></button>
-              <button type="button" class="secondary small danger" id="round-delete"></button>
-            </span>
-            <span class="form-actions-end">
-              <button type="button" class="secondary small" id="round-cancel" data-i18n="cancel"></button>
-              <button type="submit" class="secondary small primary-small" data-i18n="save"></button>
-            </span>
-          </div>
-        </form>
-        <!-- ラウンドを作る (まとめて作る)・ほかの曜日にコピー・この曜日の毎週のラウンドを消す。ラウンドのタブのときだけ出す -->
-        <section class="timetable-section" id="timetable-section" aria-labelledby="timetable-title" hidden>
-          <form class="event-form" id="generate-form" hidden>
-            <label class="field"><span data-i18n="roundName"></span><input type="text" id="generate-title" class="text-input" maxlength="40" autocomplete="off"></label>
-            <!-- 初めは選んだ日だけに作る。「毎週」を選んだときだけ、毎週のラウンド (全部の週) にする -->
-            <span class="segmented repeat-choice" role="radiogroup" data-i18n-aria="eventRepeat">
-              <label><input type="radio" name="generate-repeat" value="once"><span id="generate-repeat-once"></span></label>
-              <label><input type="radio" name="generate-repeat" value="weekly"><span id="generate-repeat-weekly"></span></label>
-            </span>
-            <!-- 上の段: いつから・どれだけの長さで・何コマ。下の段: 休みの長さ (普通の休み・長い休みとその位置) -->
-            <div class="field-row three">
-              <label class="field"><span data-i18n="eventStart"></span><input type="time" id="generate-start" class="text-input" required></label>
-              <label class="field"><span data-i18n="generatePeriod"></span><input type="number" id="generate-period" class="text-input" min="5" max="180" step="5" required></label>
-              <label class="field"><span data-i18n="generateCount"></span><input type="number" id="generate-count" class="text-input" min="1" max="12" required></label>
-            </div>
-            <div class="field-row three">
-              <label class="field"><span data-i18n="generateBreak"></span><input type="number" id="generate-break" class="text-input" min="0" max="60" step="5" required></label>
-              <label class="field"><span data-i18n="generateLongBreak"></span><input type="number" id="generate-long-break" class="text-input" min="0" max="180" step="5" required></label>
-              <label class="field"><span data-i18n="generateLongBreakAfter"></span><input type="number" id="generate-long-break-after" class="text-input" min="1" max="11" required></label>
-            </div>
-            <p class="hint" id="generate-preview"></p>
-            <p class="hint form-error" id="generate-error" role="alert" hidden></p>
-            <div class="form-actions">
-              <span class="form-actions-end">
-                <button type="button" class="secondary small" id="generate-cancel" data-i18n="cancel"></button>
-                <button type="submit" class="secondary small primary-small" data-i18n="generateSubmit"></button>
-              </span>
-            </div>
-          </form>
-          <h3 class="section-title" id="timetable-title"></h3>
-          <div class="timetable-tools">
-            <button type="button" class="secondary small" id="copy-open" data-i18n="timetableCopy"></button>
-            <button type="button" class="secondary small danger" id="clear-weekday" data-i18n="timetableClearWeekday"></button>
-          </div>
-          <form class="event-form" id="copy-form" hidden>
-            <p class="hint" id="copy-title"></p>
-            <div class="copy-days" id="copy-days"></div>
-            <p class="hint form-error" id="copy-error" role="alert" hidden></p>
-            <div class="form-actions">
-              <span class="form-actions-end">
-                <button type="button" class="secondary small" id="copy-cancel" data-i18n="cancel"></button>
-                <button type="submit" class="secondary small primary-small" data-i18n="copySubmit"></button>
-              </span>
-            </div>
-          </form>
-          <p class="hint" data-i18n="timetableHint"></p>
-        </section>
-      </div>
-      <div class="cal-drawer-body" id="cal-drawer-settings" hidden>
-        <!-- 予定 (カレンダーの予定とラウンドのコマ) の前の知らせ -->
-        <section class="reminder-section">
-          <div class="row">
-            <label for="schedule-reminder" data-i18n="scheduleReminder"></label>
-            <select id="schedule-reminder" class="select"></select>
-          </div>
-        </section>
-        <!-- 外部カレンダー (Google カレンダーなどの iCal 形式の非公開 URL)。Android 版でだけ出す (renderer.js)。
-             URL は web-feeds.js が暗号化して持ち、画面には戻さない -->
-        <section class="feeds-section" id="feeds-section" aria-labelledby="feeds-title" hidden>
-          <div class="day-header">
-            <h3 class="section-title" id="feeds-title" data-i18n="feedsTitle"></h3>
-            <button type="button" class="secondary small" id="feeds-refresh" data-i18n="feedsRefresh"></button>
-          </div>
-          <ul class="feed-list" id="feed-list"></ul>
-          <form class="event-form" id="feed-form">
-            <div class="field-row two">
-              <label class="field"><span data-i18n="feedName"></span><input type="text" id="feed-name" class="text-input" maxlength="20" autocomplete="off"></label>
-              <label class="field"><span data-i18n="feedUrl"></span><input type="text" id="feed-url" class="text-input" inputmode="url" autocomplete="off" spellcheck="false" required></label>
-            </div>
-            <p class="hint form-error" id="feed-error" role="alert" hidden></p>
-            <div class="form-actions">
-              <span class="form-actions-end">
-                <button type="submit" class="secondary small primary-small" id="feed-add" data-i18n="feedAdd"></button>
-              </span>
-            </div>
-          </form>
-          <p class="hint" data-i18n="feedsHint"></p>
-        </section>
-        <!-- Web 版では外部カレンダーを使えないので、その説明だけ出す (renderer.js) -->
-        <p class="hint" id="feeds-web-only" data-i18n="feedsWebOnly" hidden></p>
-      </div>
-    </div>
     </div>
   </div>
 

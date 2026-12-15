@@ -132,6 +132,15 @@
 - ②-2: 画面は自動テストの仕組みがない (DOM のテストの道具を入れない)。implementer が `study-panel.js` などを書き、`npm test` と、`npm run dev` が起動して `index.html` と `study-panel.js` を配ること (HTTP 200) まで確かめる。見た目の確認は開発者
 - ②-1 のコミットと ②-2 のコミットを分ける
 
+## ③ 古いものを消す (段階ごとにテストを通し、コミットを分ける)
+
+調べた結果 (2026-12-16): `renderer.js` が予定・ラウンド・外部カレンダーの部品をほぼすべて使っている (`calendar.js`・`schedule.js`・`round-timer.js`・`card-face.js`・`web-feeds.js`)。`focus-log.js` は `schedule.js` と `calendar.js`、`lock-screen.js` は `round-timer.js`、`settings.js` は `schedule.js` を使う。`calendar.js` の日付の道具 (`toDateKey`・`parseDateKey`・`monthDays`・`dateKeysBetween` など) は、`study.js`・`study-panel.js`・`focus-stats.js` も使うので残す。`renderer.js` は DOM のテストがなく、消し残しの参照 (未定義の名前) が実行するまで分からないため、ESLint の `no-undef` と `no-unused-vars` で確かめる (プロジェクトには入れない。作業用の一時フォルダーに入れて使う)。
+
+- **③-1 画面と renderer を外す**: `index.html`・`style.css`・`renderer.js` から、予定・ラウンド・外部カレンダー・「次の予定」の行・ラウンドのカードの表と裏・予定とラウンドの通知とアラーム・「予定の前に知らせる」を外す。`calendar.js` などの部品の**ファイルと、そのテストは、まだ消さない** (どこからも使われなくなるだけ)。「カレンダー」のタブは、月のカレンダー (月の移動・日を選ぶ・選んだ日の見出し) の「形」だけ残し、予定の点・予定の一覧・下の引き出し・時間割の道具・外部カレンダーは消す。「記録」と「学習」のタブは、そのまま
+- **③-2 使われなくなった部品を消す**: `schedule.js`・`round-timer.js`・`card-face.js`・`ical-feed.js`・`feed-store.js`・`web-feeds.js`・`vendor/ical.js` (とライセンスの文章)・`calendar.js` の予定の部分と、それぞれのテストを消す。`focus-log.js` は予定ごとの記録をやめて日の合計だけにし、`lock-screen.js`・`app-block.js` はラウンドの区切りをなくし、`settings.js` は `scheduleReminder`・`timetableGenerate` を消す (古い保存データに残っていても読まない)。`mobile/UrlVault.java` と `MainActivity.java` の登録、`package.json` の `ical.js`・ワークフローの記述も消す。変わるテストは、新しい形に合わせて直す
+- **③-3 文言と文書を片付ける**: 使われなくなった文言を 10 言語から消す (記録のタブの「予定ごと」の説明も直す)。README・ROADMAP を直す
+- ④ (初回の案内と書き出し) と、`data-file.js` の `DATA_KEYS` から `events`・`timetable` を外すのは、③ のあと
+
 ## 全体の進め方 (承認済み)
 - 順番: ① `study.js`・`study-import.js` → ② 新しい画面を足す → ③ 古いものを層ごとに消す → ④ 初回の案内と書き出し。①〜④ のそれぞれで止めて、ユーザーに見てもらう。コミットは層ごとに分ける
 - ② に入る前に、費用 (全体で $20〜40 の見込み。推測) をもう一度確かめる
