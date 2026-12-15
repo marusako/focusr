@@ -1260,3 +1260,43 @@ button:focus:not(:focus-visible), input:focus:not(:focus-visible), select:focus:
 @media (prefers-reduced-motion: reduce) {
   .splash { display: none; }
 }
+
+/* 学習 (カレンダーのパネルの「学習」タブ。study-panel.js が組み立てる)。色は既存の変数だけを使い、テーマやダークモードに合わせる */
+.study-pane, .study-root, .study-item, .study-form { display: flex; flex-direction: column; gap: 12px; }
+.study-pane { flex: 1 0 auto; }
+.study-heading { font-size: 16px; }
+.study-subheading { font-size: 14px; margin: 4px 0 0; }
+.study-list { display: flex; flex-direction: column; gap: 10px; }
+.study-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+}
+.study-card:hover { filter: brightness(0.97); }
+.study-card:focus-visible { outline: 2px solid var(--focus-color); outline-offset: 2px; }
+.study-card-title { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.study-card-count, .study-card-quota { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.study-card-quota { color: var(--text); font-weight: 600; }
+.study-quota { margin: 0; font-weight: 600; }
+.study-bar { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; }
+.study-bar-fill { height: 100%; background: var(--accent); }
+.study-item-top { display: flex; justify-content: space-between; gap: 8px; }
+.study-chapter-bars, .study-calendar, .study-log, .study-log-list { display: flex; flex-direction: column; gap: 6px; }
+.study-chapter-bar { display: flex; flex-direction: column; gap: 4px; }
+.study-day-info { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.study-day-info p { margin: 0; }
+/* 期間の日は色を付け、休みの日は文字を薄くして線を引く。解いた日の点は .has-events と同じ */
+.day-cell.study-in-period { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.day-cell.study-rest { color: var(--muted); text-decoration: line-through; }
+.day-cell[aria-selected='true'].study-in-period { background: var(--accent); color: #fff; }
+.study-paste { width: 100%; box-sizing: border-box; border-radius: 10px; padding: 6px 10px; font-size: 13px; resize: vertical; }
+.study-chapters { display: flex; flex-direction: column; gap: 8px; border: 0; margin: 0; padding: 0; min-width: 0; }
+.study-chapter-row { display: grid; grid-template-columns: 1.6fr 1fr 1fr auto; gap: 6px; align-items: end; }
+.study-log-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.study-log-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; font-variant-numeric: tabular-nums; }

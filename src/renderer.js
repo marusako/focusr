@@ -20,6 +20,8 @@ import { apkUpdate, devApkUpdate, isDevAppId } from './mobile-update.js';
 import { TOTAL_ID, ongoingItems, focusStepMs, focusGainMs, addFocusTime, addFocusCount, focusOf, dayFocus, forgetMissing, parseFocusLog, focusMinutes } from './focus-log.js';
 import { INITIAL_UPDATE_STATE, nextUpdateState, isBannerVisible, updateBannerView } from './update-status.js';
 import { createWheelPicker } from './wheel-picker.js';
+import { createStudyPanel } from './study-panel.js';
+import { parseStudy } from './study.js';
 import { WALLPAPER_PRESETS } from './wallpapers.js';
 import { createWebMedia } from './web-media.js';
 import { NOISE_TYPES } from './noise.js';
@@ -130,6 +132,8 @@ const t = (key, params) => translate(settings.language, key, params);
 let events = parseEvents(load('events', []));
 // ラウンド (schedule.js。コマのまとまり)。保存の名前は、前の版の「時間割」のまま
 let rounds = parseTimetable(load('timetable', []));
+// 学習の進行管理 (study.js。問題集ごとの期間・章・進み具合)。書き出し・読み込みの対象 (data-file.js の DATA_KEYS)
+let study = parseStudy(load('study', null));
 // 外部カレンダーから取り込んだ予定 (web-feeds.js。読み取り専用で、ここには保存しない)。
 // events は 1 回だけの予定の形 (カレンダーの予定と同じ関数で扱える)、allDay は終日の予定、feeds は各カレンダーの状態
 let external = { feeds: [], events: [], allDay: [], available: false };
@@ -680,6 +684,7 @@ function applyLanguage() {
     column.querySelector('.wheel')?.setAttribute('aria-label', t(column.dataset.labelKey));
   }
   renderWebNotice();
+  studyPanel.render();
   els.language.value = settings.language;
   if (appVersion) els.appVersion.textContent = t('version', { version: appVersion });
 }
@@ -735,6 +740,7 @@ function selectTab(name) {
     tab.tabIndex = selected ? 0 : -1;
     $(tab.getAttribute('aria-controls')).hidden = !selected;
   }
+  if (name === 'study') studyPanel.render();
 }
 
 function openSettings() {
@@ -2823,6 +2829,24 @@ function openCalendar(dateKey = toDateKey(new Date())) {
 }
 
 // --- カレンダーと記録の切り替え ---
+// 学習のタブの中身は study-panel.js が組み立てる。ここからは、データ・保存・言語・今日の日付を渡すだけ
+const studyPanel = createStudyPanel({
+  root: $('cal-pane-study'),
+  getStudy: () => study,
+  setStudy: (next) => {
+    study = next;
+    save('study', study);
+    studyPanel.render();
+  },
+  today: () => toDateKey(new Date()),
+  t,
+  formatDate,
+  get language() {
+    return settings.language;
+  },
+  // クリップボードが使えない環境では、失敗にして、画面側が文を入力欄に出す
+  copyText: (text) => (navigator.clipboard?.writeText ? navigator.clipboard.writeText(text) : Promise.reject(new Error('clipboard unavailable'))),
+});
 const calendarTabs = [...els.calendar.querySelectorAll('[data-cal-tab]')];
 
 function selectCalendarTab(name) {

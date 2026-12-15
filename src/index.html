@@ -244,6 +244,7 @@
     <div class="tabs calendar-tabs" role="tablist">
       <button type="button" role="tab" id="cal-tab-calendar" data-cal-tab="calendar" aria-controls="cal-pane-calendar" aria-selected="true" data-i18n="calendar"></button>
       <button type="button" role="tab" id="cal-tab-stats" data-cal-tab="stats" aria-controls="cal-pane-stats" aria-selected="false" tabindex="-1" data-i18n="focusStats"></button>
+      <button type="button" role="tab" id="cal-tab-study" data-cal-tab="study" aria-controls="cal-pane-study" aria-selected="false" tabindex="-1" data-i18n="study"></button>
     </div>
 
     <!-- 記録: 週・月の集中の合計、日ごとの棒グラフ、前の週・月との差 (renderer.js が focus-stats.js で集計する) -->
@@ -287,6 +288,9 @@
         </ul>
       </section>
     </section>
+
+    <!-- 学習: 問題集の進行管理 (study-panel.js が中身を組み立てる) -->
+    <section class="study-pane" id="cal-pane-study" role="tabpanel" aria-labelledby="cal-tab-study" hidden></section>
 
     <div id="cal-pane-calendar" role="tabpanel" aria-labelledby="cal-tab-calendar">
     <div class="month-nav">
