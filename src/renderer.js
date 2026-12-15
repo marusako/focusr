@@ -16,7 +16,7 @@ import { TIMER_NOTICE_COUNT, timerNoticePlan, reconcileNotices } from './mobile-
 import { timerSegments, idleTimer } from './lock-screen.js';
 import { blockWindows, appBlockState } from './app-block.js';
 import { webNoticeState } from './web-notice.js';
-import { apkUpdate, isDevAppId } from './mobile-update.js';
+import { apkUpdate, devApkUpdate, isDevAppId } from './mobile-update.js';
 import { TOTAL_ID, ongoingItems, focusStepMs, focusGainMs, addFocusTime, addFocusCount, focusOf, dayFocus, forgetMissing, parseFocusLog, focusMinutes } from './focus-log.js';
 import { INITIAL_UPDATE_STATE, nextUpdateState, isBannerVisible, updateBannerView } from './update-status.js';
 import { createWheelPicker } from './wheel-picker.js';
@@ -3352,15 +3352,17 @@ let mobileApkUrl = null;
 
 async function checkMobileUpdate() {
   try {
-    const { version, id } = await mobileApp.getInfo();
+    const { version, build, id } = await mobileApp.getInfo();
     appVersion = version;
     els.appVersion.textContent = t('version', { version });
     els.appVersion.hidden = false;
-    // 開発版 (識別子が .dev) は、完成版の Release と比べても意味がないので、更新の確認をしない
-    if (isDevAppId(id)) return;
-    const response = await fetch('https://api.github.com/repos/marusako/focusr/releases/latest', { headers: { Accept: 'application/vnd.github+json' } });
+    // 開発版 (識別子が .dev) は、版の番号が変わらないので、公開のプレリリース「dev」を見て、ビルドの通し番号 (build = versionCode) で新旧を調べる。
+    // 完成版は、最新の Release (プレリリースは入らない) を見て、版の番号で調べる
+    const dev = isDevAppId(id);
+    const response = await fetch(`https://api.github.com/repos/marusako/focusr/releases/${dev ? 'tags/dev' : 'latest'}`, { headers: { Accept: 'application/vnd.github+json' } });
     if (!response.ok) return;
-    const found = apkUpdate(await response.json(), version);
+    const json = await response.json();
+    const found = dev ? devApkUpdate(json, build) : apkUpdate(json, version);
     if (!found) return;
     mobileReleasePage = found.page;
     mobileApkUrl = found.apk;

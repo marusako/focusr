@@ -29,7 +29,8 @@ import java.util.regex.Pattern;
 public class AppUpdate extends Plugin {
     // ダウンロードしてよい URL は、このリポジトリの Release のファイルだけ (src/mobile-update.js の apkUpdate と同じ)
     private static final String ALLOWED_PREFIX = "https://github.com/marusako/focusr/releases/download/";
-    private static final Pattern VERSION = Pattern.compile("[0-9]+\\.[0-9]+\\.[0-9]+");
+    // 版は、完成版の 1.2.3 か、開発版の dev-<ビルドの通し番号> (保存するファイル名に入るので、この形だけ許す)
+    private static final Pattern VERSION = Pattern.compile("[0-9]+\\.[0-9]+\\.[0-9]+|dev-[0-9]+");
     private static final long POLL_INTERVAL_MS = 500;
     private static final String PREFS = "AppUpdate";
     private static final String KEY_DOWNLOAD_ID = "downloadId";

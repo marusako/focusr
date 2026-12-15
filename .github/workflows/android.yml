@@ -1,6 +1,6 @@
 name: Android (開発版)
 
-# main に push したとき (画面や部品が変わったとき) と、手で動かしたときに、スマホ版の開発版 APK (完成版と並べて入れられる) を作って、下書きの Release「dev」に focusr-dev.apk として置く (開発者だけが取れる)。
+# main に push したとき (画面や部品が変わったとき) と、手で動かしたときに、スマホ版の開発版 APK (完成版と並べて入れられる) を作って、公開のプレリリースの Release「dev」に focusr-dev-<実行番号>.apk として置く (開発版のアプリが、これを見て更新を知らせる)。
 # 手順は android-build.yml にまとめてある。リリースのときは release.yml が variant なし (完成版) で同じ手順を呼び、Release に APK を加える
 on:
   workflow_dispatch:
@@ -17,7 +17,7 @@ on:
       - '.github/workflows/android-build.yml'
 
 permissions:
-  contents: write # 下書きの Release「dev」の作成と APK のアップロードに必要
+  contents: write # Release「dev」の作成・公開 (プレリリース) と、APK のアップロード・前の APK の削除に必要
 
 jobs:
   build:

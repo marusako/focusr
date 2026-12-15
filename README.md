@@ -114,7 +114,7 @@ npm run dev
 
 表示された `http://127.0.0.1:5173/` を開きます（ポートは環境変数 `PORT` で変えられます）。データ（localStorage・IndexedDB）は `http://127.0.0.1:<ポート>` ごとに別になるので、`PORT` を変えると別のデータになります。
 
-Android の開発版 APK は、下書き（draft）の Release「dev」の `focusr-dev.apk` から取れます（Releases のページ。下書きはリポジトリに書き込める人にしか見えません）。完成版と並べて入れられ（名前は「Focusr (開発版)」）、更新の知らせは出ません。
+Android の開発版 APK は、公開のプレリリース（pre-release）の Release「dev」の `focusr-dev-<番号>.apk` から取れます（Releases のページ。番号は Actions の実行番号で、置くのは最新の 1 つだけです）。完成版と並べて入れられます（名前は「Focusr (開発版)」）。開発版のアプリは、起動したときにこの Release を見て、自分より新しい番号の APK があれば、完成版と同じバナーで更新を知らせます（インストールは Android に任せます）。プレリリースは「最新」の Release に入らないので、完成版の更新の知らせには混ざりません。
 
 ### テスト
 
@@ -176,7 +176,7 @@ Android 版と同じ画面を、ブラウザーでそのまま使えます。And
 
 今の画面（`src`）を [Capacitor](https://capacitorjs.com/) で包んだ Android のアプリです。開発に使うパソコンに Android Studio を入れなくてもよいように、APK は GitHub Actions でビルドします。
 
-- **ビルド**：main に push すると（画面や部品が変わったとき）、`.github/workflows/android.yml` が開発版の APK を作り、下書きの Release「dev」に置きます。手で動かすこともできます（Actions の画面の「Run workflow」）。リリースのときは、Release にも APK を加えます
+- **ビルド**：main に push すると（画面や部品が変わったとき）、`.github/workflows/android.yml` が開発版の APK を作り、公開のプレリリースの Release「dev」に置きます（前の開発版の APK は消します）。手で動かすこともできます（Actions の画面の「Run workflow」）。リリースのときは、Release にも APK を加えます
 - **`android/` フォルダー**：git には入れず、ビルドのたびに作り直します（`npx cap add android`）
 - **署名**：GitHub の Secrets（`ANDROID_KEYSTORE_BASE64`・`ANDROID_KEYSTORE_PASSWORD`）に入れた固定の鍵で署名します。鍵が同じなので、新しい版を上書きでインストールでき、設定も引き継がれます。鍵をなくすと上書きの更新ができなくなるので、控えは開発者が保管します
 - **版の番号**：versionName は `package.json` の `version`、versionCode は版から作ります（1.2.3 → 210203。版の番号を付け直したときに、前に入れたアプリの上から入れられるよう土台の数を足している。`src/mobile-update.js`）
