@@ -168,3 +168,57 @@ export function removeProgress(item, index) {
   if (!Number.isInteger(index) || index < 0 || index >= item.done.length) return item;
   return { ...item, done: item.done.filter((_, i) => i !== index) };
 }
+
+// 項目の入力 (title・期間・章) を確かめて、整えた値を返す。失敗の理由は上から順に見て最初のもの
+function validateInput({ title, start, end, chapters }) {
+  const name = typeof title === 'string' ? title.trim() : '';
+  if (!name || textLength(name) > MAX_TITLE_LENGTH) return { ok: false, reason: 'title' };
+  if (!isDate(start) || !isDate(end) || start > end) return { ok: false, reason: 'period' };
+  if (!Array.isArray(chapters) || chapters.length === 0) return { ok: false, reason: 'no-chapters' };
+  const cleaned = [];
+  for (const c of chapters) {
+    const chapterName = c && typeof c.name === 'string' ? c.name.trim() : '';
+    if (!chapterName || textLength(chapterName) > MAX_TITLE_LENGTH || !isRange(c.from, c.to)) {
+      return { ok: false, reason: 'chapter' };
+    }
+    cleaned.push({ name: chapterName, from: c.from, to: c.to });
+  }
+  // 重なりは、先に出てきた章と比べる
+  for (let i = 1; i < cleaned.length; i++) {
+    if (cleaned.slice(0, i).some((r) => cleaned[i].from <= r.to && r.from <= cleaned[i].to)) {
+      return { ok: false, reason: 'overlap' };
+    }
+  }
+  if (cleaned.length > MAX_CHAPTERS) return { ok: false, reason: 'too-many' };
+  return { ok: true, value: { title: name, start, end, chapters: cleaned } };
+}
+
+// 新しい項目を作る。入力が正しくなければ { ok: false, reason }
+export function makeItem(input, id) {
+  const result = validateInput(input);
+  if (!result.ok) return result;
+  return { ok: true, item: { id, ...result.value, restDays: [], done: [] } };
+}
+
+// 項目を直す。id と done は元のまま。休日は、新しい期間の外のものを捨てる
+export function updateItem(item, input) {
+  const result = validateInput(input);
+  if (!result.ok) return result;
+  const { start, end } = result.value;
+  const restDays = item.restDays.filter((k) => k >= start && k <= end);
+  return { ok: true, item: { ...item, ...result.value, restDays } };
+}
+
+// 記入フォームの初めの値。まだ解いていない最小の番号から、1 日の目標ぶん (最低 1 問)、章の終わりまで
+export function suggestRange(item, dateKey) {
+  const solved = solvedSet(item);
+  let from = null;
+  for (const c of item.chapters) {
+    for (let n = c.from; n <= c.to; n++) {
+      if (!solved.has(n) && (from === null || n < from)) from = n;
+    }
+  }
+  if (from === null) return null;
+  const chapter = item.chapters.find((c) => from >= c.from && from <= c.to);
+  return { from, to: Math.min(chapter.to, from + Math.max(1, dailyQuota(item, dateKey)) - 1) };
+}

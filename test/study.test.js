@@ -433,3 +433,204 @@ test('addProgress: to が MAX_PROBLEM ちょうどなら通り、+1 なら null'
   const huge = mk({ chapters: [{ name: '巨大', from: 1, to: MP + 1 }] });
   assert.equal(addProgress(huge, { date: '2026-12-02', from: MP, to: MP + 1 }), null);
 });
+
+// ---- ②-1: makeItem・updateItem・suggestRange ----
+const input = (over = {}) => ({
+  title: '数学', start: '2026-12-01', end: '2026-12-10',
+  chapters: [{ name: '1章', from: 1, to: 30 }], ...over,
+});
+const reasonOf = (r) => (r.ok ? 'ok' : r.reason);
+
+test('makeItem: 成功すると、id・title・期間・章・空の restDays と done を持つ item を返す', () => {
+  const r = studyNs.makeItem(input(), 'st-7');
+  assert.deepEqual(r, {
+    ok: true,
+    item: {
+      id: 'st-7', title: '数学', start: '2026-12-01', end: '2026-12-10',
+      chapters: [{ name: '1章', from: 1, to: 30 }], restDays: [], done: [],
+    },
+  });
+});
+
+test('makeItem: title と章の name の前後の空白を除き、章の順は入力のまま', () => {
+  const r = studyNs.makeItem(input({
+    title: '  数学  ',
+    chapters: [{ name: ' 2章 ', from: 31, to: 40 }, { name: '\t1章\n', from: 1, to: 30 }],
+  }), 'st-1');
+  assert.equal(r.ok, true);
+  assert.equal(r.item.title, '数学');
+  assert.deepEqual(r.item.chapters, [{ name: '2章', from: 31, to: 40 }, { name: '1章', from: 1, to: 30 }]);
+});
+
+test('makeItem: reason ごとに、失敗の理由を返す', () => {
+  const ch = [{ name: 'A', from: 1, to: 5 }];
+  assert.deepEqual(studyNs.makeItem(input({ title: '   ' }), 'st-1'), { ok: false, reason: 'title' });
+  assert.equal(reasonOf(studyNs.makeItem(input({ title: 'あ'.repeat(41) }), 'st-1')), 'title');
+  assert.equal(reasonOf(studyNs.makeItem(input({ title: 'あ'.repeat(40) }), 'st-1')), 'ok');
+  assert.equal(reasonOf(studyNs.makeItem(input({ start: '2026-02-30' }), 'st-1')), 'period');
+  assert.equal(reasonOf(studyNs.makeItem(input({ end: 'xxxx' }), 'st-1')), 'period');
+  assert.equal(reasonOf(studyNs.makeItem(input({ start: '2026-12-11', end: '2026-12-10' }), 'st-1')), 'period');
+  assert.equal(reasonOf(studyNs.makeItem(input({ start: '2026-12-10', end: '2026-12-10' }), 'st-1')), 'ok');
+  assert.equal(reasonOf(studyNs.makeItem(input({ chapters: [] }), 'st-1')), 'no-chapters');
+  assert.equal(reasonOf(studyNs.makeItem(input({ chapters: 'x' }), 'st-1')), 'no-chapters');
+  assert.equal(reasonOf(studyNs.makeItem(input({ chapters: undefined }), 'st-1')), 'no-chapters');
+  for (const bad of [
+    { name: '   ', from: 1, to: 5 },
+    { name: 'あ'.repeat(41), from: 1, to: 5 },
+    { name: 'A', from: 0, to: 5 },
+    { name: 'A', from: 5, to: 4 },
+    { name: 'A', from: 1.5, to: 5 },
+    { name: 'A', from: 1, to: '5' },
+  ]) {
+    assert.equal(reasonOf(studyNs.makeItem(input({ chapters: [bad] }), 'st-1')), 'chapter', JSON.stringify(bad));
+  }
+  assert.equal(reasonOf(studyNs.makeItem(input({ chapters: [{ name: 'あ'.repeat(40), from: 1, to: 5 }] }), 'st-1')), 'ok');
+  assert.equal(reasonOf(studyNs.makeItem(input({ chapters: [...ch, { name: 'B', from: 5, to: 8 }] }), 'st-1')), 'overlap');
+  assert.equal(reasonOf(studyNs.makeItem(input({ chapters: [...ch, { name: 'B', from: 6, to: 8 }] }), 'st-1')), 'ok');
+});
+
+test('makeItem: 重なりは、先に出てきた章と比べる (順番が逆でも overlap)', () => {
+  const r = studyNs.makeItem(input({ chapters: [{ name: 'B', from: 10, to: 20 }, { name: 'A', from: 1, to: 10 }] }), 'st-1');
+  assert.deepEqual(r, { ok: false, reason: 'overlap' });
+});
+
+test('makeItem: reason の優先順は title → period → no-chapters → chapter → overlap → too-many', () => {
+  const badCh = [{ name: '', from: 1, to: 5 }];
+  assert.equal(reasonOf(studyNs.makeItem({ title: '', start: 'x', end: 'y', chapters: [] }, 'st-1')), 'title');
+  assert.equal(reasonOf(studyNs.makeItem({ title: 'a', start: 'x', end: 'y', chapters: [] }, 'st-1')), 'period');
+  assert.equal(reasonOf(studyNs.makeItem(input({ chapters: [] }), 'st-1')), 'no-chapters');
+  // chapter と overlap が両方 → chapter
+  assert.equal(reasonOf(studyNs.makeItem(input({
+    chapters: [{ name: 'A', from: 1, to: 5 }, { name: 'B', from: 3, to: 8 }, ...badCh],
+  }), 'st-1')), 'chapter');
+  // overlap と too-many が両方 → overlap
+  const many = Array.from({ length: MAX_CHAPTERS + 1 }, (_, i) => ({ name: `c${i}`, from: i * 2 + 1, to: i * 2 + 2 }));
+  many[MAX_CHAPTERS] = { name: 'dup', from: 1, to: 2 };
+  assert.equal(reasonOf(studyNs.makeItem(input({ chapters: many }), 'st-1')), 'overlap');
+});
+
+test('makeItem: 章は MAX_CHAPTERS 件ちょうどなら通り、+1 件で too-many', () => {
+  const mkChapters = (n) => Array.from({ length: n }, (_, i) => ({ name: `c${i}`, from: i * 2 + 1, to: i * 2 + 2 }));
+  assert.equal(studyNs.makeItem(input({ chapters: mkChapters(MAX_CHAPTERS) }), 'st-1').ok, true);
+  assert.deepEqual(studyNs.makeItem(input({ chapters: mkChapters(MAX_CHAPTERS + 1) }), 'st-1'), { ok: false, reason: 'too-many' });
+});
+
+test('makeItem: to が MAX_PROBLEM ちょうどは通り、+1 は chapter', () => {
+  assert.equal(studyNs.makeItem(input({ chapters: [{ name: 'A', from: 1, to: MP }] }), 'st-1').ok, true);
+  assert.deepEqual(studyNs.makeItem(input({ chapters: [{ name: 'A', from: 1, to: MP + 1 }] }), 'st-1'), { ok: false, reason: 'chapter' });
+});
+
+test('makeItem: 渡した chapters の配列と要素を変えない', () => {
+  const chapters = [{ name: ' 1章 ', from: 1, to: 5 }, { name: '2章', from: 6, to: 9 }];
+  const before = snap(chapters);
+  const r = studyNs.makeItem(input({ chapters }), 'st-1');
+  assert.equal(r.ok, true);
+  assert.deepEqual(chapters, before);
+  assert.notEqual(r.item.chapters, chapters);
+});
+
+test('updateItem: id と done は元のまま、title・期間・章が新しくなる', () => {
+  const item = mk({ id: 'st-3', done: [{ date: '2026-12-02', from: 1, to: 10 }] });
+  const r = studyNs.updateItem(item, input({ title: ' 英語 ', start: '2026-12-01', end: '2026-12-20', chapters: [{ name: ' X ', from: 1, to: 50 }] }));
+  assert.equal(r.ok, true);
+  assert.equal(r.item.id, 'st-3');
+  assert.equal(r.item.title, '英語');
+  assert.equal(r.item.end, '2026-12-20');
+  assert.deepEqual(r.item.chapters, [{ name: 'X', from: 1, to: 50 }]);
+  assert.deepEqual(r.item.done, [{ date: '2026-12-02', from: 1, to: 10 }]);
+});
+
+test('updateItem: restDays は、新しい期間の外のものだけ消える (両端は残る)', () => {
+  const item = mk({ restDays: ['2026-12-02', '2026-12-03', '2026-12-05', '2026-12-08', '2026-12-09'] });
+  const r = studyNs.updateItem(item, input({ start: '2026-12-03', end: '2026-12-08' }));
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.item.restDays, ['2026-12-03', '2026-12-05', '2026-12-08']);
+});
+
+test('updateItem: 元の item を変えない', () => {
+  const item = mk({ restDays: ['2026-12-02', '2026-12-09'], done: [{ date: '2026-12-02', from: 1, to: 3 }] });
+  const before = snap(item);
+  const r = studyNs.updateItem(item, input({ title: '別', start: '2026-12-03', end: '2026-12-08', chapters: [{ name: 'Z', from: 1, to: 2 }] }));
+  assert.equal(r.ok, true);
+  assert.deepEqual(item, before);
+  assert.notEqual(r.item, item);
+});
+
+test('updateItem: 検証の失敗は makeItem と同じ reason', () => {
+  const item = mk();
+  const cases = [
+    input({ title: ' ' }),
+    input({ start: '2026-12-11', end: '2026-12-10' }),
+    input({ chapters: [] }),
+    input({ chapters: [{ name: '', from: 1, to: 2 }] }),
+    input({ chapters: [{ name: 'A', from: 1, to: 5 }, { name: 'B', from: 5, to: 6 }] }),
+    input({ chapters: Array.from({ length: MAX_CHAPTERS + 1 }, (_, i) => ({ name: `c${i}`, from: i * 2 + 1, to: i * 2 + 2 })) }),
+  ];
+  for (const c of cases) {
+    const expected = studyNs.makeItem(c, 'st-1');
+    assert.equal(expected.ok, false);
+    assert.deepEqual(studyNs.updateItem(item, c), { ok: false, reason: expected.reason });
+  }
+});
+
+test('suggestRange: まだ解いていない最小の番号を from にする。to は dailyQuota ぶん伸びる', () => {
+  // 30 問 / 10 日 → 目標 3 問
+  assert.deepEqual(studyNs.suggestRange(mk(), '2026-12-01'), { from: 1, to: 3 });
+});
+
+test('suggestRange: 章にすき間があるとき、from は章の範囲の中の最小の未解決番号', () => {
+  const item = mk({
+    chapters: [{ name: 'A', from: 1, to: 5 }, { name: 'B', from: 10, to: 12 }],
+    done: [{ date: '2026-12-01', from: 1, to: 5 }],
+  });
+  // 残り 3 問 / 10 日 → 目標 1 問
+  assert.deepEqual(studyNs.suggestRange(item, '2026-12-02'), { from: 10, to: 10 });
+});
+
+test('suggestRange: 解いた範囲が先頭から続くとき、その次の番号から始まる', () => {
+  const item = mk({ done: [{ date: '2026-12-02', from: 1, to: 10 }] });
+  // 12-03 の目標: 残り 20 / 8 日 → 3 問
+  assert.deepEqual(studyNs.suggestRange(item, '2026-12-03'), { from: 11, to: 13 });
+});
+
+test('suggestRange: 途中が穴あきのとき、いちばん小さい穴から始まる', () => {
+  const item = mk({ done: [{ date: '2026-12-01', from: 1, to: 3 }, { date: '2026-12-01', from: 6, to: 8 }] });
+  // 12-05: 残り 24 / 6 日 → 4 問。from=4、to=7
+  assert.deepEqual(studyNs.suggestRange(item, '2026-12-05'), { from: 4, to: 7 });
+});
+
+test('suggestRange: 重なる記入や章の外の記入があっても、和集合で数える', () => {
+  const item = mk({ done: [{ date: '2026-12-01', from: 1, to: 5 }, { date: '2026-12-01', from: 3, to: 8 }, { date: '2026-12-01', from: 100, to: 200 }] });
+  assert.equal(studyNs.suggestRange(item, '2026-12-02').from, 9);
+});
+
+test('suggestRange: to は、from を含む章の最後で止まる', () => {
+  const item = mk({
+    chapters: [{ name: 'A', from: 1, to: 5 }, { name: 'B', from: 6, to: 30 }],
+    done: [{ date: '2026-12-01', from: 1, to: 3 }],
+  });
+  // 12-02: 残り 27 / 9 日 → 3 問。from=4 だが A 章は 5 まで
+  assert.deepEqual(studyNs.suggestRange(item, '2026-12-02'), { from: 4, to: 5 });
+});
+
+test('suggestRange: dailyQuota が 0 のとき (休日・期間の外) は from と同じ (1 問)', () => {
+  assert.deepEqual(studyNs.suggestRange(mk({ restDays: ['2026-12-01'] }), '2026-12-01'), { from: 1, to: 1 });
+  assert.deepEqual(studyNs.suggestRange(mk(), '2026-11-01'), { from: 1, to: 1 });
+  assert.deepEqual(studyNs.suggestRange(mk(), '2027-01-01'), { from: 1, to: 1 });
+});
+
+test('suggestRange: 全部解いたら null、章がなければ null', () => {
+  assert.equal(studyNs.suggestRange(mk({ done: [{ date: '2026-12-01', from: 1, to: 30 }] }), '2026-12-02'), null);
+  assert.equal(studyNs.suggestRange(mk({
+    chapters: [{ name: 'A', from: 1, to: 5 }, { name: 'B', from: 10, to: 12 }],
+    done: [{ date: '2026-12-01', from: 1, to: 5 }, { date: '2026-12-01', from: 10, to: 12 }],
+  }), '2026-12-02'), null);
+  assert.equal(studyNs.suggestRange(mk({ chapters: [] }), '2026-12-02'), null);
+});
+
+test('suggestRange: 元の item を変えない', () => {
+  const item = mk({ done: [{ date: '2026-12-02', from: 1, to: 10 }] });
+  const before = snap(item);
+  studyNs.suggestRange(item, '2026-12-03');
+  assert.deepEqual(item, before);
+});

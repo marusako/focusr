@@ -98,6 +98,40 @@
 2. 日付は、ローカルの暦の日として扱う (タイムゾーンで 1 日ずれない。例: `new Date('2026-12-01')` の UTC 解釈に頼らない)
 3. 既存の `src/calendar.js` の `parseDateKey`・`toDateKey`・`dateKeysBetween` は使ってよい (名前と動きは変えない)。`study.js` が、画面・localStorage・`Date.now()` を直接使わない (今日は引数で受け取る)
 
+## ② 画面を足す (古いものは消さない。消すのは ③)
+
+### 方針
+- カレンダーのパネルの上のタブ (今は「カレンダー」「記録」) に、3 つ目の **「学習」** を足す。古いカレンダーのタブには触らない。③ で古いタブを消すときに、「学習」を中心にする
+- 学習の画面の組み立ては、`renderer.js` (すでに 3500 行) に足さず、新しい `src/study-panel.js` (`createStudyPanel(deps)`。`wheel-picker.js` の `createWheelPicker` と同じ、部品を返す形) に書く。`renderer.js` からは、データ・保存・言語・今日の日付を渡して呼ぶだけにする
+- データは localStorage の `study` (`{ items }`)。`parseStudy(load('study', null))` で読み、変えたら `save('study', study)`。書き出し・読み込みの `DATA_KEYS` (`data-file.js`) に `study` を足す (`events`・`timetable` は ③ まで残す)
+- 文言は、`src/i18n.js` の en・ja・ko と `src/locales/*.js` の 7 言語の**すべて**に、同じ項目を足す (テスト `test/i18n.test.js` が、項目と差し込み部分の一致を確かめている)。項目の名前は `study` で始める
+
+### ②-1 計算部分 (テストで確かめる)。`src/study.js` に足す
+- `makeItem({ title, start, end, chapters }, id)` → `{ ok: true, item } | { ok: false, reason }`
+  - `reason` は、上から順に見て最初に当てはまるもの: `'title'` (前後の空白を除いて空か 40 文字超)・`'period'` (`start`/`end` が実在する日付でない、または `start > end`)・`'no-chapters'` (`chapters` が配列でないか空)・`'chapter'` (章の `name` が前後の空白を除いて 1〜40 文字でない、`from`/`to` が `isRange` の条件 (整数・`1 <= from <= to <= MAX_PROBLEM`) を満たさない)・`'overlap'` (章の範囲が、先に出てきた章と重なる)・`'too-many'` (章が `MAX_CHAPTERS` 超)
+  - `ok` のときの `item` は `{ id, title (前後の空白を除く), start, end, chapters (name は前後の空白を除く。順は入力どおり), restDays: [], done: [] }`
+- `updateItem(item, { title, start, end, chapters })` → `{ ok, item } | { ok: false, reason }`。検証は `makeItem` と同じ。`ok` のとき、`id` と `done` は元のまま、`restDays` は新しい期間の中のものだけ残す
+- `suggestRange(item, dateKey)` → 「進み具合の記入」のフォームの初めの値 `{ from, to } | null`
+  - `from` は、章の範囲の問題のうち、まだ解いていない (`done` 全体の和集合に入らない) 最小の番号。なければ (章がない・全部解いた) `null`
+  - `to` は、`from` を含む章の最後の番号と、`from + max(1, dailyQuota(item, dateKey)) - 1` の小さいほう
+
+### ②-2 画面 (`src/study-panel.js` と `index.html`・`style.css`・`renderer.js` の最小の変更・翻訳)
+1. **一覧**: 項目ごとのカード。名前・期間・全体の進み具合のバー (解いた数 / 全体)・「今日の目標 N 問」(期間の外・休日・終わったときは、それぞれ別の文言)。いちばん下に「＋ 学習項目を追加」。項目がなければ、使い方の短い説明 (AI に頼む → 貼り付ける)
+2. **追加・編集のフォーム**: 名前・始まり・終わり (`input type="date"`)・章の行 (名前・から・まで。行の追加と削除)。「AI の答えを貼り付ける」の入力欄と「読み取る」ボタン (`parseStudyImport`。成功したら章の行に入れる (すでにある章は置き換える)。失敗したら `error.reason` と `error.line` に合わせた文言を出す)。「AI への頼み方をコピー」ボタン (`studyPrompt()` をクリップボードへ。コピーできない環境では、文を入力欄に出す)。「保存」は `makeItem` / `updateItem` が `ok` のときだけ。失敗は `reason` ごとの文言を出す。編集には「この項目を削除」(確認をはさむ)
+3. **項目の画面** (カードを押して開く): 章ごとの進み具合のバー (`chapterProgress`)・今日の目標 (`dailyQuota`)・月のカレンダー (期間は色、休日は印、解いた日は点 (`dayPlan`)。日を押すと、その日の「休日にする / 休日をやめる」ボタンを出し、`toggleRestDay`)・進み具合の記入 (日付 (初めは今日)・から・まで。初めの値は `suggestRange`。`addProgress` が `null` なら、範囲が章の外であることを文言で伝える)・記入の一覧 (新しい順。× で `removeProgress`)・「編集」ボタン
+4. 保存のたびに、画面を描き直す。今日の日付は `toDateKey(new Date())` を、描き直すときに取る (`study.js` には渡すだけ)
+5. 日付と数の表示は、`Intl` で、選んでいる言語に合わせる (既存の `formatDate` と同じ方針)
+
+### ② の受け入れ条件
+1. `npm test` が通る (終了コード 0)。新しい計算 (`makeItem`・`updateItem`・`suggestRange`) と、`data-file` の `study` の書き出し・読み込みに、テストがある
+2. `test/i18n.test.js` が通る (新しい文言が 10 言語すべてにある)
+3. `npm run dev` で開いた画面で、(開発者が確かめる) 項目の追加 → AI の答えの貼り付け → 記入 → 休日の切り替え → 再読み込みしても残る、が動く。古いカレンダーのタブは、今までどおり動く
+
+### ② の進め方
+- ②-1: tester が `makeItem`・`updateItem`・`suggestRange` と `data-file` のテストを書く → implementer が実装
+- ②-2: 画面は自動テストの仕組みがない (DOM のテストの道具を入れない)。implementer が `study-panel.js` などを書き、`npm test` と、`npm run dev` が起動して `index.html` と `study-panel.js` を配ること (HTTP 200) まで確かめる。見た目の確認は開発者
+- ②-1 のコミットと ②-2 のコミットを分ける
+
 ## 全体の進め方 (承認済み)
 - 順番: ① `study.js`・`study-import.js` → ② 新しい画面を足す → ③ 古いものを層ごとに消す → ④ 初回の案内と書き出し。①〜④ のそれぞれで止めて、ユーザーに見てもらう。コミットは層ごとに分ける
 - ② に入る前に、費用 (全体で $20〜40 の見込み。推測) をもう一度確かめる

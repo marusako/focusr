@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DATA_KEYS, FILE_VERSION, MAX_VALUE_LENGTH, isStorableValue, pickData, serializeData, parseDataFile, backupFileName } from '../src/data-file.js';
 
-test('保存する項目は、設定・予定・時間割・集中の記録・xp。以前の版の今日の回数 (stats) は読まない', () => {
-  assert.deepEqual(DATA_KEYS, ['settings', 'events', 'timetable', 'focusLog', 'xp']);
+test('保存する項目は、設定・予定・時間割・集中の記録・xp・学習 (study)。以前の版の今日の回数 (stats) は読まない', () => {
+  assert.deepEqual(DATA_KEYS, ['settings', 'events', 'timetable', 'focusLog', 'xp', 'study']);
   assert.equal(isStorableValue('xp', { ms: 60000 }), true);
   assert.equal(isStorableValue('stats', { count: 1 }), false);
 });
@@ -51,4 +51,28 @@ test('書き出すファイルの名前は、その日の日付入り', () => {
 test('以前の名前 (kugiri-timer) で書き出したファイルも読める。ほかのアプリのファイルは読まない', () => {
   assert.deepEqual(parseDataFile(JSON.stringify({ app: 'kugiri-timer', version: 1, data: { settings: { language: 'ja' } } })), { settings: { language: 'ja' } });
   assert.equal(parseDataFile(JSON.stringify({ app: 'other', version: 1, data: { settings: {} } })), null);
+});
+
+test('保存する項目に study が入り、今ある項目も残る', () => {
+  for (const key of ['settings', 'events', 'timetable', 'focusLog', 'xp', 'study']) {
+    assert.ok(DATA_KEYS.includes(key), key);
+  }
+  assert.equal(isStorableValue('study', { items: [] }), true);
+});
+
+test('study ({ items: [...] }) は、書き出して読み込むと同じ値に戻る', () => {
+  const study = { items: [{
+    id: 'st-1', title: '数学', start: '2026-12-01', end: '2027-01-31',
+    chapters: [{ name: '1章', from: 1, to: 30 }], restDays: ['2026-12-24'],
+    done: [{ date: '2026-12-02', from: 1, to: 10 }],
+  }] };
+  const text = serializeData({ settings: { language: 'ja' }, study });
+  assert.deepEqual(JSON.parse(text).data.study, study);
+  assert.deepEqual(parseDataFile(text), { settings: { language: 'ja' }, study });
+  assert.deepEqual(pickData({ study, other: 1 }), { study });
+});
+
+test('study を含まない古いバックアップも、今までどおり読める', () => {
+  const old = JSON.stringify({ app: 'focusr', version: 1, data: { settings: { language: 'ja' }, events: [{ id: 'ev-1' }], timetable: null } });
+  assert.deepEqual(parseDataFile(old), { settings: { language: 'ja' }, events: [{ id: 'ev-1' }], timetable: null });
 });
